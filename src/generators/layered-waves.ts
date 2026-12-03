@@ -17,17 +17,19 @@ export const layeredWavesGenerator: WallpaperGenerator = {
   defaultSceneId: 'ref-layered-waves',
   capabilities: {
     supportsRibbonControls: false,
+    supportsCapsuleControls: false,
+    supportsWaveControls: true,
     supportsBandThickness: true,
   },
   render(ctx: CanvasLike2D, config: WallpaperConfig, dims: RenderDimensions): void {
     const { width, height } = dims;
     paintBackground(ctx, config.background, width, height);
 
-    const cx = width * 0.5;
-    const cy = height * 0.5;
+    const cx = width * (0.5 + clamp(config.offsetX, -40, 40) / 100);
+    const cy = height * (0.5 + clamp(config.offsetY, -40, 40) / 100);
     const refScale = Math.min(width, height);
     const { spanW, spanH } = rotatedSpan(width, height, config.rotation);
-    const margin = Math.max(width, height) * 0.24;
+    const margin = Math.max(width, height) * 0.52;
     const drawW = spanW + margin * 2;
     const bottomLimit = spanH * 0.5 + margin * 1.25;
 

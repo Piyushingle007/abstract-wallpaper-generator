@@ -6,6 +6,20 @@ export interface RenderPipelineOptions {
   onProgress?: (percent: number, stage: string) => void;
 }
 
+export function usesGradientSurface(config: WallpaperConfig): boolean {
+  const hasCapsuleShading =
+    config.styleId === 'stacked-capsules' &&
+    (config.capsule.shadowStrength > 0.5 || config.capsule.fillMode !== 'solid');
+
+  return (
+    config.styleId === 'folded-ribbon' ||
+    hasCapsuleShading ||
+    config.background.mode !== 'solid' ||
+    config.finishing.vignette > 0.5 ||
+    config.finishing.softBlur > 0.2
+  );
+}
+
 /**
  * Unified deterministic rendering pipeline shared by live preview (DOM Canvas)
  * and ultra-HD background export (OffscreenCanvas Web Worker).
@@ -29,11 +43,7 @@ export function renderWallpaper(
 
   onProgress?.(50, 'Applying finishing & anti-banding...');
 
-  const isGradientSurface =
-    config.styleId !== 'layered-waves' ||
-    config.background.mode === 'gradient' ||
-    config.finishing.vignette > 0.5 ||
-    config.finishing.softBlur > 0.2;
+  const isGradientSurface = usesGradientSurface(config);
 
   const finishing =
     quality === 'draft' && config.finishing.softBlur > 5

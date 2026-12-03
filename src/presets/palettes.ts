@@ -34,14 +34,32 @@ export const PALETTE_PRESETS: readonly PalettePreset[] = [
   {
     id: 'mono',
     name: 'Mono',
-    colors: ['#E8E8EA', '#B6B7BE', '#82848D', '#52545C', '#2B2C32', '#121317'],
-    suggestedBg: { mode: 'gradient', primary: '#F5F5F7', secondary: '#DCDCE2', angle: 180 },
+    colors: ['#FBFBFB', '#DFE4EB', '#BAC3CE', '#85909C', '#4B545E', '#1C2128'],
+    suggestedBg: { mode: 'solid', primary: '#07080A', secondary: '#12151B', angle: 180 },
   },
   {
     id: 'neon',
     name: 'Neon',
     colors: ['#190B36', '#5F148F', '#D9228A', '#FF4D6D', '#00D2FF', '#6EFFB3'],
     suggestedBg: { mode: 'gradient', primary: '#09031A', secondary: '#1D093D', angle: 180 },
+  },
+  {
+    id: 'ochre',
+    name: 'Ochre',
+    colors: ['#F2B841', '#EB9A36', '#DF782E', '#C94822', '#A82115', '#791712', '#490D12'],
+    suggestedBg: { mode: 'solid', primary: '#E5D8B3', secondary: '#D9C99D', angle: 180 },
+  },
+  {
+    id: 'cobalt',
+    name: 'Cobalt',
+    colors: ['#EEF4FC', '#BBD6F7', '#7CB1EE', '#3F83D9', '#1F55A6', '#102C60'],
+    suggestedBg: { mode: 'solid', primary: '#091124', secondary: '#111E3E', angle: 180 },
+  },
+  {
+    id: 'rosewood',
+    name: 'Rosewood',
+    colors: ['#F5D7CE', '#E6A095', '#CA6765', '#9C3B45', '#682030', '#38101C'],
+    suggestedBg: { mode: 'gradient', primary: '#1E0B12', secondary: '#34131E', angle: 165 },
   },
 ];
 

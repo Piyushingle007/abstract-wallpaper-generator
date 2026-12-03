@@ -40,12 +40,33 @@ export function sanitizeConfig(
   const ribRaw = (obj.ribbon && typeof obj.ribbon === 'object'
     ? obj.ribbon
     : {}) as Record<string, unknown>;
+  const capRaw = (obj.capsule && typeof obj.capsule === 'object'
+    ? obj.capsule
+    : {}) as Record<string, unknown>;
   const finRaw = (obj.finishing && typeof obj.finishing === 'object'
     ? obj.finishing
     : {}) as Record<string, unknown>;
   const outRaw = (obj.output && typeof obj.output === 'object'
     ? obj.output
     : {}) as Record<string, unknown>;
+
+  const validBgMode =
+    bgRaw.mode === 'solid' || bgRaw.mode === 'gradient' || bgRaw.mode === 'radial'
+      ? bgRaw.mode
+      : base.background.mode;
+
+  const validCapDir =
+    capRaw.direction === 'horizontal' ||
+    capRaw.direction === 'vertical' ||
+    capRaw.direction === 'diagonal' ||
+    capRaw.direction === 'fan'
+      ? capRaw.direction
+      : base.capsule.direction;
+
+  const validCapFill =
+    capRaw.fillMode === 'solid' || capRaw.fillMode === 'sheen' || capRaw.fillMode === 'outline'
+      ? capRaw.fillMode
+      : base.capsule.fillMode;
 
   return {
     version: CONFIG_VERSION,
@@ -60,8 +81,10 @@ export function sanitizeConfig(
     bandThickness: num(obj.bandThickness, base.bandThickness, 0.2, 2.5),
     horizonPosition: num(obj.horizonPosition, base.horizonPosition, 0.04, 0.92),
     rotation: num(obj.rotation, base.rotation, -180, 180),
+    offsetX: num(obj.offsetX, base.offsetX, -40, 40),
+    offsetY: num(obj.offsetY, base.offsetY, -40, 40),
     background: {
-      mode: bgRaw.mode === 'solid' || bgRaw.mode === 'gradient' ? bgRaw.mode : base.background.mode,
+      mode: validBgMode,
       primary: typeof bgRaw.primary === 'string' ? normalizeHex(bgRaw.primary) : base.background.primary,
       secondary:
         typeof bgRaw.secondary === 'string' ? normalizeHex(bgRaw.secondary) : base.background.secondary,
@@ -78,6 +101,16 @@ export function sanitizeConfig(
         100,
       ),
       curlSize: num(ribRaw.curlSize, base.ribbon.curlSize, 0, 100),
+    },
+    capsule: {
+      direction: validCapDir,
+      overlap: num(capRaw.overlap, base.capsule.overlap, -30, 80),
+      cornerRadius: num(capRaw.cornerRadius, base.capsule.cornerRadius, 0, 100),
+      scale: num(capRaw.scale, base.capsule.scale, 30, 130),
+      shadowStrength: num(capRaw.shadowStrength, base.capsule.shadowStrength, 0, 100),
+      fillMode: validCapFill,
+      reverseOrder:
+        typeof capRaw.reverseOrder === 'boolean' ? capRaw.reverseOrder : base.capsule.reverseOrder,
     },
     finishing: {
       grain: num(finRaw.grain, base.finishing.grain, 0, 100),
@@ -197,21 +230,34 @@ export function buildSurpriseConfig(current: WallpaperConfig, entropy?: string):
   }
 
   const isRibbon = pickedStyle.id === 'folded-ribbon';
+  const isCapsules = pickedStyle.id === 'stacked-capsules';
 
   return {
     ...current,
     styleId: pickedStyle.id,
     seed: nextSeed,
     palette,
-    layerCount: prng.int(isRibbon ? 5 : 6, isRibbon ? 10 : 12),
-    waveAmplitude: Math.round(prng.range(30, 74)),
+    layerCount: prng.int(isCapsules ? 6 : isRibbon ? 5 : 6, isCapsules ? 11 : isRibbon ? 10 : 12),
+    waveAmplitude: isCapsules ? Math.round(prng.range(0, 18)) : Math.round(prng.range(30, 74)),
     frequency: Number(prng.range(0.8, 2.2).toFixed(2)),
     smoothness: Math.round(prng.range(68, 95)),
-    bandThickness: Number(prng.range(0.8, 1.35).toFixed(2)),
-    horizonPosition: Number(prng.range(0.18, 0.42).toFixed(2)),
-    rotation: isRibbon ? Math.round(prng.range(-18, 18)) : Math.round(prng.range(-8, 8)),
+    bandThickness: Number(prng.range(0.82, 1.32).toFixed(2)),
+    horizonPosition: isCapsules
+      ? Number(prng.range(0.42, 0.62).toFixed(2))
+      : Number(prng.range(0.18, 0.42).toFixed(2)),
+    rotation: isRibbon
+      ? Math.round(prng.range(-18, 18))
+      : isCapsules
+        ? Math.round(prng.range(-14, 14))
+        : Math.round(prng.range(-8, 8)),
+    offsetX: 0,
+    offsetY: 0,
     background: {
-      mode: prng.chance(0.7) ? 'gradient' : 'solid',
+      mode: isCapsules
+        ? prng.pick(['solid', 'radial', 'gradient'] as const)
+        : prng.chance(0.7)
+          ? 'gradient'
+          : 'solid',
       primary: bgPrimary,
       secondary: bgSecondary,
       angle: Math.round(prng.range(135, 225)),
@@ -223,12 +269,21 @@ export function buildSurpriseConfig(current: WallpaperConfig, entropy?: string):
       edgeHighlightIntensity: Math.round(prng.range(60, 95)),
       curlSize: Math.round(prng.range(32, 78)),
     },
+    capsule: {
+      direction: prng.pick(['horizontal', 'vertical', 'diagonal', 'fan'] as const),
+      overlap: Math.round(prng.range(30, 58)),
+      cornerRadius: prng.pick([28, 65, 100, 100]),
+      scale: Math.round(prng.range(78, 98)),
+      shadowStrength: prng.chance(0.55) ? Math.round(prng.range(45, 82)) : 0,
+      fillMode: prng.pick(['solid', 'solid', 'sheen'] as const),
+      reverseOrder: prng.chance(0.25),
+    },
     finishing: {
-      grain: isRibbon ? Math.round(prng.range(6, 20)) : Math.round(prng.range(0, 12)),
-      vignette: isRibbon ? Math.round(prng.range(14, 42)) : Math.round(prng.range(0, 18)),
+      grain: isRibbon ? Math.round(prng.range(6, 20)) : Math.round(prng.range(0, 10)),
+      vignette: isRibbon ? Math.round(prng.range(14, 42)) : Math.round(prng.range(0, 16)),
       softBlur: 0,
       brightness: 0,
-      contrast: Math.round(prng.range(98, 108)),
+      contrast: Math.round(prng.range(98, 106)),
       saturation: Math.round(prng.range(96, 114)),
     },
   };

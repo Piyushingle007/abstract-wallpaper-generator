@@ -6,6 +6,7 @@ export const DEVICE_PRESETS: readonly DevicePreset[] = [
   { id: 'android-1080', name: 'Android', category: 'phone', width: 1080, height: 2400 },
   { id: 'android-qhd', name: 'Android QHD', category: 'phone', width: 1440, height: 3120 },
   { id: 'phone-4k', name: '4K Phone', category: 'phone', width: 2160, height: 3840 },
+  { id: 'tablet-ipad', name: 'iPad Pro', category: 'phone', width: 2048, height: 2732 },
   { id: 'desktop-fhd', name: 'Desktop 1080p', category: 'desktop', width: 1920, height: 1080 },
   { id: 'desktop-qhd', name: 'Desktop 1440p', category: 'desktop', width: 2560, height: 1440 },
   { id: 'desktop-4k', name: 'Desktop 4K', category: 'desktop', width: 3840, height: 2160 },

@@ -154,7 +154,7 @@ export class WallpaperAppShell {
     this.history.push(this.config);
     saveDraftConfig(this.config);
     this.syncUI('sharp');
-    showToast(`Applied "${scene.name}" preset`, 'info');
+    showToast(`Applied “${scene.name}” preset`, 'info');
   }
 
   private resetToStyleDefault(): void {
@@ -217,13 +217,13 @@ export class WallpaperAppShell {
     this.isExporting = true;
     this.exportAbortController = new AbortController();
 
-    this.controls.exportPanel.setExporting(true, { percent: 2, stage: 'Starting export...' });
+    this.controls.setExporting(true, { percent: 2, stage: 'Starting export…' });
 
     try {
       const result = await exportWallpaper(
         cloneConfig(this.config),
         (progress) => {
-          this.controls.exportPanel.setExporting(true, progress);
+          this.controls.setExporting(true, progress);
         },
         this.exportAbortController.signal,
       );
@@ -241,7 +241,7 @@ export class WallpaperAppShell {
     } finally {
       this.isExporting = false;
       this.exportAbortController = null;
-      this.controls.exportPanel.setExporting(false);
+      this.controls.setExporting(false);
     }
   }
 
@@ -264,7 +264,7 @@ export class WallpaperAppShell {
       this.history.push(this.config);
       saveDraftConfig(this.config);
       this.syncUI('sharp');
-      showToast(`Loaded preset "${file.name}"`, 'success');
+      showToast(`Loaded preset “${file.name}”`, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Invalid preset JSON file', 'error');
     }
@@ -289,7 +289,7 @@ export class WallpaperAppShell {
   private handleSaveSnapshot(): void {
     const updated = saveRecentCreation(this.config);
     this.controls.exportPanel.updateRecentCreations(updated);
-    showToast('Saved to Recent Creations', 'success');
+    showToast('Saved to recent creations', 'success');
   }
 
   private restoreRecent(creation: RecentCreation): void {
@@ -297,7 +297,7 @@ export class WallpaperAppShell {
     this.history.push(this.config);
     saveDraftConfig(this.config);
     this.syncUI('sharp');
-    showToast(`Restored "${creation.name}"`, 'info');
+    showToast(`Restored “${creation.name}”`, 'info');
   }
 
   private deleteRecent(id: string): void {

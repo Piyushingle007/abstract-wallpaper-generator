@@ -1,6 +1,7 @@
 import { styleRegistry } from '../generators/index.ts';
 import type { ExportProgress, WallpaperConfig } from '../types/wallpaper.ts';
 import { applyFinishingPipeline } from './finishing.ts';
+import { usesGradientSurface } from './renderer.ts';
 
 export interface ExportResult {
   blob: Blob;
@@ -70,11 +71,7 @@ async function renderFallbackMainThread(
   await new Promise((r) => setTimeout(r, 16));
   assertNotAborted(signal);
 
-  const isGradientSurface =
-    config.styleId !== 'layered-waves' ||
-    config.background.mode === 'gradient' ||
-    config.finishing.vignette > 0.5 ||
-    config.finishing.softBlur > 0.2;
+  const isGradientSurface = usesGradientSurface(config);
 
   applyFinishingPipeline(ctx, width, height, {
     seed: config.seed,

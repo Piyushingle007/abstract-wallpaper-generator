@@ -1,6 +1,7 @@
 import { DEVICE_PRESETS } from '../presets/devices.ts';
 import type { ExportFormat, ExportProgress, RecentCreation, WallpaperConfig } from '../types/wallpaper.ts';
 import { computeAspectLockedDimensions } from '../utils/share.ts';
+import { ICON_SVG } from './icons.ts';
 import { createSliderControl, type SliderControlHandle } from './slider.ts';
 
 export interface ExportPanelCallbacks {
@@ -46,7 +47,7 @@ export class ExportPanel {
     // Device Presets
     const presetsTitle = document.createElement('div');
     presetsTitle.className = 'sub-label';
-    presetsTitle.textContent = 'Device & Display Presets';
+    presetsTitle.textContent = 'Device and display presets';
 
     this.presetGrid = document.createElement('div');
     this.presetGrid.className = 'device-presets-grid';
@@ -55,7 +56,7 @@ export class ExportPanel {
       btn.type = 'button';
       btn.className = 'device-preset-btn';
       btn.dataset.presetId = preset.id;
-      btn.innerHTML = `<span class="device-name">${preset.name}</span><span class="device-dims">${preset.width}×${preset.height}</span>`;
+      btn.innerHTML = `<span class="device-name">${preset.name}</span><span class="device-dims num">${preset.width}×${preset.height}</span>`;
       btn.addEventListener('click', () => {
         this.callbacks.onOutputChange(
           {
@@ -89,7 +90,8 @@ export class ExportPanel {
     this.lockAspectBtn.type = 'button';
     this.lockAspectBtn.className = 'icon-square-btn is-active';
     this.lockAspectBtn.title = 'Lock aspect ratio';
-    this.lockAspectBtn.innerHTML = '🔗';
+    this.lockAspectBtn.ariaLabel = 'Lock aspect ratio';
+    this.lockAspectBtn.innerHTML = ICON_SVG.link;
     this.lockAspectBtn.addEventListener('click', () => {
       this.callbacks.onOutputChange(
         {
@@ -115,7 +117,8 @@ export class ExportPanel {
     swapBtn.type = 'button';
     swapBtn.className = 'icon-square-btn';
     swapBtn.title = 'Swap width and height';
-    swapBtn.innerHTML = '⇄';
+    swapBtn.ariaLabel = 'Swap width and height';
+    swapBtn.innerHTML = ICON_SVG.swap;
     swapBtn.addEventListener('click', () => {
       this.callbacks.onOutputChange(
         {
@@ -196,9 +199,9 @@ export class ExportPanel {
 
     formatRow.append(this.pngBtn, this.jpgBtn);
 
-    // JPG Quality slider
+    // JPG quality slider
     this.qualitySlider = createSliderControl({
-      label: 'JPG Quality',
+      label: 'JPG quality',
       min: 50,
       max: 100,
       step: 1,
@@ -215,8 +218,8 @@ export class ExportPanel {
     // Export CTA + Progress bar
     this.exportBtn = document.createElement('button');
     this.exportBtn.type = 'button';
-    this.exportBtn.className = 'primary-export-btn';
-    this.exportBtn.textContent = 'Export Wallpaper';
+    this.exportBtn.className = 'secondary-export-btn num';
+    this.exportBtn.textContent = 'Export wallpaper';
     this.exportBtn.addEventListener('click', () => this.callbacks.onExport());
 
     this.progressBox = document.createElement('div');
@@ -270,7 +273,7 @@ export class ExportPanel {
     const shareBtn = document.createElement('button');
     shareBtn.type = 'button';
     shareBtn.className = 'secondary-btn';
-    shareBtn.textContent = 'Share Link';
+    shareBtn.textContent = 'Share link';
     shareBtn.addEventListener('click', () => this.callbacks.onShareLink());
 
     transferRow.append(saveJsonBtn, loadJsonBtn, shareBtn, this.fileInput);
@@ -278,11 +281,11 @@ export class ExportPanel {
     // Recent Creations
     const recentHead = document.createElement('div');
     recentHead.className = 'sub-row-header';
-    recentHead.innerHTML = `<span class="sub-label">Recent Creations</span>`;
+    recentHead.innerHTML = `<span class="sub-label">Recent creations</span>`;
     const snapBtn = document.createElement('button');
     snapBtn.type = 'button';
     snapBtn.className = 'chip-btn';
-    snapBtn.textContent = '+ Save Look';
+    snapBtn.textContent = '+ Save look';
     snapBtn.addEventListener('click', () => this.callbacks.onSaveSnapshot());
     recentHead.appendChild(snapBtn);
 
@@ -318,12 +321,15 @@ export class ExportPanel {
     }
 
     this.lockAspectBtn.classList.toggle('is-active', output.aspectLocked);
+    this.lockAspectBtn.setAttribute('aria-pressed', String(output.aspectLocked));
     this.lockAspectBtn.title = output.aspectLocked
       ? 'Aspect ratio locked (click to unlock)'
       : 'Aspect ratio unlocked (click to lock)';
 
     this.pngBtn.classList.toggle('is-active', output.format === 'png');
+    this.pngBtn.setAttribute('aria-pressed', String(output.format === 'png'));
     this.jpgBtn.classList.toggle('is-active', output.format === 'jpg');
+    this.jpgBtn.setAttribute('aria-pressed', String(output.format === 'jpg'));
     this.qualitySlider.element.hidden = output.format !== 'jpg';
     this.qualitySlider.setValue(output.jpgQuality);
 
@@ -336,6 +342,7 @@ export class ExportPanel {
         id === output.devicePresetId ||
         Boolean(preset && preset.width === output.width && preset.height === output.height);
       btn.classList.toggle('is-active', matches);
+      btn.setAttribute('aria-pressed', String(matches));
     });
   }
 
@@ -345,7 +352,8 @@ export class ExportPanel {
     if (progress) {
       this.progressLabel.textContent = progress.stage;
       this.progressPct.textContent = `${Math.round(progress.percent)}%`;
-      this.progressBar.style.width = `${Math.max(4, Math.min(100, progress.percent))}%`;
+      const scale = Math.max(0.04, Math.min(1, progress.percent / 100));
+      this.progressBar.style.transform = `scaleX(${scale.toFixed(4)})`;
     }
   }
 
@@ -354,7 +362,7 @@ export class ExportPanel {
     if (items.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'recent-empty';
-      empty.textContent = 'Export or click “+ Save Look” to keep favorites offline.';
+      empty.textContent = 'Export or save a look to keep presets offline.';
       this.recentGrid.appendChild(empty);
       return;
     }
@@ -386,9 +394,10 @@ export class ExportPanel {
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
-      delBtn.className = 'recent-del-btn';
+      delBtn.className = 'recent-remove-tile';
       delBtn.title = 'Remove';
-      delBtn.textContent = '×';
+      delBtn.ariaLabel = `Remove ${item.name}`;
+      delBtn.innerHTML = ICON_SVG.close;
       delBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.callbacks.onDeleteRecent(item.id);

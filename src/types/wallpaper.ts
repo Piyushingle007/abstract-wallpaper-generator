@@ -1,7 +1,9 @@
 export type CanvasLike2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export type BackgroundMode = 'solid' | 'gradient';
+export type BackgroundMode = 'solid' | 'gradient' | 'radial';
 export type ExportFormat = 'png' | 'jpg';
+export type StackDirection = 'horizontal' | 'vertical' | 'diagonal' | 'fan';
+export type CapsuleFillMode = 'solid' | 'sheen' | 'outline';
 
 export interface BackgroundSettings {
   mode: BackgroundMode;
@@ -16,6 +18,16 @@ export interface RibbonSettings {
   edgeHighlightWidth: number;
   edgeHighlightIntensity: number;
   curlSize: number;
+}
+
+export interface CapsuleSettings {
+  direction: StackDirection;
+  overlap: number;
+  cornerRadius: number;
+  scale: number;
+  shadowStrength: number;
+  fillMode: CapsuleFillMode;
+  reverseOrder: boolean;
 }
 
 export interface FinishingSettings {
@@ -49,8 +61,11 @@ export interface WallpaperConfig {
   bandThickness: number;
   horizonPosition: number;
   rotation: number;
+  offsetX: number;
+  offsetY: number;
   background: BackgroundSettings;
   ribbon: RibbonSettings;
+  capsule: CapsuleSettings;
   finishing: FinishingSettings;
   output: OutputSettings;
 }
@@ -58,12 +73,13 @@ export interface WallpaperConfig {
 export interface RenderDimensions {
   width: number;
   height: number;
-  /** Logical quality mode: 'draft' during fast slider scrub, 'preview' for sharp screen render, 'export' for full resolution */
   quality: 'draft' | 'preview' | 'export';
 }
 
 export interface GeneratorCapabilities {
   supportsRibbonControls: boolean;
+  supportsCapsuleControls: boolean;
+  supportsWaveControls: boolean;
   supportsBandThickness: boolean;
 }
 

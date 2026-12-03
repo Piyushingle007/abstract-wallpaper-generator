@@ -1,9 +1,16 @@
 import { styleRegistry } from '../generators/index.ts';
 import { SCENE_PRESETS } from '../presets/scenes.ts';
-import type { RecentCreation, WallpaperConfig } from '../types/wallpaper.ts';
+import type {
+  CapsuleFillMode,
+  ExportProgress,
+  RecentCreation,
+  StackDirection,
+  WallpaperConfig,
+} from '../types/wallpaper.ts';
 import { generateSeedCode } from '../utils/prng.ts';
 import { createSwatchColorPicker, type SwatchPickerHandle } from './color-swatch.ts';
 import { ExportPanel } from './export-panel.ts';
+import { ICON_SVG } from './icons.ts';
 import { PaletteEditor } from './palette-editor.ts';
 import { createSliderControl, type SliderControlHandle } from './slider.ts';
 
@@ -48,14 +55,21 @@ export class ControlsPanel {
   private styleCardsWrap!: HTMLDivElement;
   private sceneCardsWrap!: HTMLDivElement;
   private ribbonSection!: HTMLDetailsElement;
+  private capsuleSection!: HTMLDetailsElement;
+  private capDirBtns = new Map<StackDirection, HTMLButtonElement>();
+  private capFillBtns = new Map<CapsuleFillMode, HTMLButtonElement>();
+  private capOrderFrontBtn!: HTMLButtonElement;
+  private capOrderBackBtn!: HTMLButtonElement;
   private bgSolidBtn!: HTMLButtonElement;
   private bgGradBtn!: HTMLButtonElement;
+  private bgRadialBtn!: HTMLButtonElement;
   private bgPrimaryPicker!: SwatchPickerHandle;
   private bgSecondaryRow!: HTMLDivElement;
   private bgSecondaryPicker!: SwatchPickerHandle;
   private bgAngleRow!: HTMLDivElement;
   private stickyExportBtn!: HTMLButtonElement;
-  private sheetStatusText!: HTMLSpanElement;
+  private sheetStatusStyle!: HTMLSpanElement;
+  private sheetStatusSeed!: HTMLSpanElement;
 
   private sliders: SliderBinding[] = [];
   private latestConfig!: WallpaperConfig;
@@ -104,19 +118,26 @@ export class ControlsPanel {
     grip.className = 'sheet-grip';
     const sheetTopRow = document.createElement('div');
     sheetTopRow.className = 'sheet-peek-row';
-    this.sheetStatusText = document.createElement('span');
-    this.sheetStatusText.className = 'sheet-peek-title';
-    this.sheetStatusText.textContent = 'Controls';
+
+    const metaGroup = document.createElement('div');
+    metaGroup.className = 'sheet-peek-meta';
+    this.sheetStatusStyle = document.createElement('span');
+    this.sheetStatusStyle.className = 'sheet-peek-title';
+    this.sheetStatusStyle.textContent = 'Folded Ribbon';
+    this.sheetStatusSeed = document.createElement('span');
+    this.sheetStatusSeed.className = 'sheet-peek-seed num';
+    this.sheetStatusSeed.textContent = '#482910';
+    metaGroup.append(this.sheetStatusStyle, this.sheetStatusSeed);
 
     const snapBtn = document.createElement('button');
     snapBtn.type = 'button';
     snapBtn.className = 'chip-btn';
-    snapBtn.textContent = 'Expand / Collapse';
+    snapBtn.textContent = 'Resize sheet';
     snapBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       this.cycleSnap();
     });
-    sheetTopRow.append(this.sheetStatusText, snapBtn);
+    sheetTopRow.append(metaGroup, snapBtn);
     sheetHandleBar.append(grip, sheetTopRow);
     this.attachSheetDrag(sheetHandleBar);
 
@@ -129,9 +150,15 @@ export class ControlsPanel {
     titleRow.innerHTML = `
       <div class="brand-title-group">
         <h1 class="brand-name">ChromaFold</h1>
-        <span class="brand-sub">Abstract Wallpaper Studio</span>
+        <span class="brand-sub">Wallpaper studio</span>
       </div>
     `;
+    const headerSnapBtn = document.createElement('button');
+    headerSnapBtn.type = 'button';
+    headerSnapBtn.className = 'chip-btn sheet-header-snap';
+    headerSnapBtn.textContent = 'Resize sheet';
+    headerSnapBtn.addEventListener('click', () => this.cycleSnap());
+    titleRow.appendChild(headerSnapBtn);
 
     const headerActions = document.createElement('div');
     headerActions.className = 'header-actions';
@@ -140,14 +167,16 @@ export class ControlsPanel {
     this.undoBtn.type = 'button';
     this.undoBtn.className = 'icon-btn';
     this.undoBtn.title = 'Undo (Z)';
-    this.undoBtn.textContent = '↶';
+    this.undoBtn.ariaLabel = 'Undo';
+    this.undoBtn.innerHTML = ICON_SVG.undo;
     this.undoBtn.addEventListener('click', () => this.callbacks.onUndo());
 
     this.redoBtn = document.createElement('button');
     this.redoBtn.type = 'button';
     this.redoBtn.className = 'icon-btn';
     this.redoBtn.title = 'Redo (Shift+Z)';
-    this.redoBtn.textContent = '↷';
+    this.redoBtn.ariaLabel = 'Redo';
+    this.redoBtn.innerHTML = ICON_SVG.redo;
     this.redoBtn.addEventListener('click', () => this.callbacks.onRedo());
 
     const resetBtn = document.createElement('button');
@@ -159,21 +188,20 @@ export class ControlsPanel {
 
     const surpriseBtn = document.createElement('button');
     surpriseBtn.type = 'button';
-    surpriseBtn.className = 'chip-btn accent';
-    surpriseBtn.textContent = 'Surprise Me';
+    surpriseBtn.className = 'chip-btn is-highlighted';
+    surpriseBtn.textContent = 'Surprise me';
     surpriseBtn.addEventListener('click', () => this.callbacks.onSurprise());
 
     headerActions.append(this.undoBtn, this.redoBtn, resetBtn, surpriseBtn);
     header.append(titleRow, headerActions);
 
-    // Scrollable accordion sections
     this.scrollBody = document.createElement('div');
     this.scrollBody.className = 'panel-scroll';
 
     // 1. Style, Reference Scenes & Seed
-    const styleSec = this.createSection('Style & Seed', true);
+    const styleSec = this.createSection('Style and seed', true);
     this.styleCardsWrap = document.createElement('div');
-    this.styleCardsWrap.className = 'style-grid';
+    this.styleCardsWrap.className = 'style-list';
     for (const gen of styleRegistry.list()) {
       const card = document.createElement('button');
       card.type = 'button';
@@ -186,7 +214,7 @@ export class ControlsPanel {
 
     const scenesTitle = document.createElement('div');
     scenesTitle.className = 'sub-label';
-    scenesTitle.textContent = 'Reference & Curated Looks';
+    scenesTitle.textContent = 'Reference and curated presets';
     this.sceneCardsWrap = document.createElement('div');
     this.sceneCardsWrap.className = 'scene-pills-grid';
     for (const scene of SCENE_PRESETS) {
@@ -206,7 +234,6 @@ export class ControlsPanel {
       this.sceneCardsWrap.appendChild(btn);
     }
 
-    // Seed row
     const seedRow = document.createElement('div');
     seedRow.className = 'seed-row';
     const seedLabel = document.createElement('label');
@@ -214,6 +241,7 @@ export class ControlsPanel {
     seedLabel.innerHTML = `<span>Seed</span>`;
     this.seedInput = document.createElement('input');
     this.seedInput.type = 'text';
+    this.seedInput.className = 'num';
     this.seedInput.maxLength = 24;
     this.seedInput.spellcheck = false;
     this.seedInput.ariaLabel = 'Seed value';
@@ -254,13 +282,13 @@ export class ControlsPanel {
     const paletteSec = this.createSection('Palette', true);
     paletteSec.body.appendChild(this.paletteEditor.element);
 
-    // 3. Geometry & Flow
-    const geomSec = this.createSection('Geometry & Composition', true);
+    // 3. Geometry & Composition
+    const geomSec = this.createSection('Geometry and composition', true);
     geomSec.body.append(
       this.createSlider('Layers', 2, 18, 1, (v) => String(Math.round(v)), (c) => c.layerCount, (c, v) => {
         c.layerCount = Math.round(v);
       }),
-      this.createSlider('Wave Amplitude', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.waveAmplitude, (c, v) => {
+      this.createSlider('Wave amplitude', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.waveAmplitude, (c, v) => {
         c.waveAmplitude = v;
       }),
       this.createSlider('Frequency', 0.2, 5.0, 0.05, (v) => `${v.toFixed(2)}×`, (c) => c.frequency, (c, v) => {
@@ -269,14 +297,14 @@ export class ControlsPanel {
       this.createSlider('Smoothness', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.smoothness, (c, v) => {
         c.smoothness = v;
       }),
-      this.createSlider('Band Thickness', 0.2, 2.5, 0.05, (v) => `${v.toFixed(2)}×`, (c) => c.bandThickness, (c, v) => {
+      this.createSlider('Band thickness', 0.2, 2.5, 0.05, (v) => `${v.toFixed(2)}×`, (c) => c.bandThickness, (c, v) => {
         c.bandThickness = v;
       }),
-      this.createSlider('Horizon Position', 0.04, 0.92, 0.01, (v) => `${Math.round(v * 100)}%`, (c) => c.horizonPosition, (c, v) => {
+      this.createSlider('Horizon position', 0.04, 0.92, 0.01, (v) => `${Math.round(v * 100)}%`, (c) => c.horizonPosition, (c, v) => {
         c.horizonPosition = v;
       }),
       this.createSlider(
-        'Rotation / Tilt',
+        'Rotation',
         -180,
         180,
         1,
@@ -287,12 +315,37 @@ export class ControlsPanel {
         },
         0,
       ),
+      this.createSlider(
+        'Horizontal offset',
+        -40,
+        40,
+        1,
+        (v) => `${v > 0 ? `+${Math.round(v)}` : Math.round(v)}%`,
+        (c) => c.offsetX,
+        (c, v) => {
+          c.offsetX = v;
+        },
+        0,
+      ),
+      this.createSlider(
+        'Vertical offset',
+        -40,
+        40,
+        1,
+        (v) => `${v > 0 ? `+${Math.round(v)}` : Math.round(v)}%`,
+        (c) => c.offsetY,
+        (c, v) => {
+          c.offsetY = v;
+        },
+        0,
+      ),
     );
 
     // 4. Background
     const bgSec = this.createSection('Background', false);
     const bgModeRow = document.createElement('div');
-    bgModeRow.className = 'segmented-row';
+    bgModeRow.className = 'segmented-row cols-3';
+
     this.bgSolidBtn = document.createElement('button');
     this.bgSolidBtn.type = 'button';
     this.bgSolidBtn.className = 'seg-btn';
@@ -306,22 +359,33 @@ export class ControlsPanel {
     this.bgGradBtn = document.createElement('button');
     this.bgGradBtn.type = 'button';
     this.bgGradBtn.className = 'seg-btn';
-    this.bgGradBtn.textContent = 'Gradient';
+    this.bgGradBtn.textContent = 'Linear';
     this.bgGradBtn.addEventListener('click', () => {
       this.callbacks.onConfigPatch((cfg) => {
         cfg.background.mode = 'gradient';
       }, true);
     });
-    bgModeRow.append(this.bgSolidBtn, this.bgGradBtn);
 
-    const bgPrimaryPair = this.createColorRow('Top / Primary', (hex, commit) => {
+    this.bgRadialBtn = document.createElement('button');
+    this.bgRadialBtn.type = 'button';
+    this.bgRadialBtn.className = 'seg-btn';
+    this.bgRadialBtn.textContent = 'Radial';
+    this.bgRadialBtn.addEventListener('click', () => {
+      this.callbacks.onConfigPatch((cfg) => {
+        cfg.background.mode = 'radial';
+      }, true);
+    });
+
+    bgModeRow.append(this.bgSolidBtn, this.bgGradBtn, this.bgRadialBtn);
+
+    const bgPrimaryPair = this.createColorRow('Primary colour', (hex, commit) => {
       this.callbacks.onConfigPatch((cfg) => {
         cfg.background.primary = hex;
       }, commit);
     });
     this.bgPrimaryPicker = bgPrimaryPair.picker;
 
-    const bgSecondaryPair = this.createColorRow('Bottom / Secondary', (hex, commit) => {
+    const bgSecondaryPair = this.createColorRow('Secondary colour', (hex, commit) => {
       this.callbacks.onConfigPatch((cfg) => {
         cfg.background.secondary = hex;
       }, commit);
@@ -331,7 +395,7 @@ export class ControlsPanel {
 
     const angleWrap = document.createElement('div');
     angleWrap.appendChild(
-      this.createSlider('Gradient Angle', 0, 360, 1, (v) => `${Math.round(v)}°`, (c) => c.background.angle, (c, v) => {
+      this.createSlider('Gradient angle', 0, 360, 1, (v) => `${Math.round(v)}°`, (c) => c.background.angle, (c, v) => {
         c.background.angle = v;
       }),
     );
@@ -340,36 +404,139 @@ export class ControlsPanel {
     bgSec.body.append(bgModeRow, bgPrimaryPair.row, this.bgSecondaryRow, this.bgAngleRow);
 
     // 5. Ribbon Shading (style-specific)
-    const ribbonSec = this.createSection('Ribbon Folding & Shading', true);
+    const ribbonSec = this.createSection('Ribbon folding and shading', true);
     this.ribbonSection = ribbonSec.details;
     ribbonSec.body.append(
-      this.createSlider('Fold Depth', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.ribbon.foldDepth, (c, v) => {
+      this.createSlider('Fold depth', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.ribbon.foldDepth, (c, v) => {
         c.ribbon.foldDepth = v;
       }),
-      this.createSlider('Shadow Strength', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.ribbon.shadowStrength, (c, v) => {
+      this.createSlider('Shadow strength', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.ribbon.shadowStrength, (c, v) => {
         c.ribbon.shadowStrength = v;
       }),
-      this.createSlider('Edge Highlight Width', 0, 6, 0.1, (v) => `${v.toFixed(1)}px`, (c) => c.ribbon.edgeHighlightWidth, (c, v) => {
+      this.createSlider('Edge highlight width', 0, 6, 0.1, (v) => `${v.toFixed(1)} px`, (c) => c.ribbon.edgeHighlightWidth, (c, v) => {
         c.ribbon.edgeHighlightWidth = v;
       }),
-      this.createSlider('Edge Highlight Intensity', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.ribbon.edgeHighlightIntensity, (c, v) => {
+      this.createSlider('Edge highlight intensity', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.ribbon.edgeHighlightIntensity, (c, v) => {
         c.ribbon.edgeHighlightIntensity = v;
       }),
-      this.createSlider('Curl Size', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.ribbon.curlSize, (c, v) => {
+      this.createSlider('Curl size', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.ribbon.curlSize, (c, v) => {
         c.ribbon.curlSize = v;
       }),
     );
 
-    // 6. Finishing
-    const finSec = this.createSection('Finishing & Grade', false);
+    // 6. Stacked Capsules Controls (style-specific)
+    const capsuleSec = this.createSection('Capsule stack and shading', true);
+    this.capsuleSection = capsuleSec.details;
+
+    const dirLabel = document.createElement('div');
+    dirLabel.className = 'sub-label';
+    dirLabel.textContent = 'Stack layout';
+
+    const dirRow = document.createElement('div');
+    dirRow.className = 'segmented-row cols-4';
+    const dirs: Array<{ id: StackDirection; label: string }> = [
+      { id: 'horizontal', label: 'Row' },
+      { id: 'vertical', label: 'Column' },
+      { id: 'diagonal', label: 'Step' },
+      { id: 'fan', label: 'Fan' },
+    ];
+    for (const d of dirs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'seg-btn';
+      btn.textContent = d.label;
+      btn.addEventListener('click', () => {
+        this.callbacks.onConfigPatch((cfg) => {
+          cfg.capsule.direction = d.id;
+        }, true);
+      });
+      this.capDirBtns.set(d.id, btn);
+      dirRow.appendChild(btn);
+    }
+
+    const fillLabel = document.createElement('div');
+    fillLabel.className = 'sub-label';
+    fillLabel.textContent = 'Surface finish';
+
+    const fillRow = document.createElement('div');
+    fillRow.className = 'segmented-row cols-3';
+    const fills: Array<{ id: CapsuleFillMode; label: string }> = [
+      { id: 'solid', label: 'Flat' },
+      { id: 'sheen', label: 'Sheen' },
+      { id: 'outline', label: 'Outline' },
+    ];
+    for (const f of fills) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'seg-btn';
+      btn.textContent = f.label;
+      btn.addEventListener('click', () => {
+        this.callbacks.onConfigPatch((cfg) => {
+          cfg.capsule.fillMode = f.id;
+        }, true);
+      });
+      this.capFillBtns.set(f.id, btn);
+      fillRow.appendChild(btn);
+    }
+
+    const orderLabel = document.createElement('div');
+    orderLabel.className = 'sub-label';
+    orderLabel.textContent = 'Layer order';
+
+    const orderRow = document.createElement('div');
+    orderRow.className = 'segmented-row';
+    this.capOrderFrontBtn = document.createElement('button');
+    this.capOrderFrontBtn.type = 'button';
+    this.capOrderFrontBtn.className = 'seg-btn';
+    this.capOrderFrontBtn.textContent = 'Front first';
+    this.capOrderFrontBtn.addEventListener('click', () => {
+      this.callbacks.onConfigPatch((cfg) => {
+        cfg.capsule.reverseOrder = false;
+      }, true);
+    });
+
+    this.capOrderBackBtn = document.createElement('button');
+    this.capOrderBackBtn.type = 'button';
+    this.capOrderBackBtn.className = 'seg-btn';
+    this.capOrderBackBtn.textContent = 'Back first';
+    this.capOrderBackBtn.addEventListener('click', () => {
+      this.callbacks.onConfigPatch((cfg) => {
+        cfg.capsule.reverseOrder = true;
+      }, true);
+    });
+    orderRow.append(this.capOrderFrontBtn, this.capOrderBackBtn);
+
+    capsuleSec.body.append(
+      dirLabel,
+      dirRow,
+      this.createSlider('Capsule overlap', -30, 80, 1, (v) => `${Math.round(v)}%`, (c) => c.capsule.overlap, (c, v) => {
+        c.capsule.overlap = v;
+      }),
+      this.createSlider('Corner roundness', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.capsule.cornerRadius, (c, v) => {
+        c.capsule.cornerRadius = v;
+      }),
+      this.createSlider('Stack scale', 30, 130, 1, (v) => `${Math.round(v)}%`, (c) => c.capsule.scale, (c, v) => {
+        c.capsule.scale = v;
+      }),
+      this.createSlider('Shadow depth', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.capsule.shadowStrength, (c, v) => {
+        c.capsule.shadowStrength = v;
+      }),
+      fillLabel,
+      fillRow,
+      orderLabel,
+      orderRow,
+    );
+
+    // 7. Finishing
+    const finSec = this.createSection('Finishing and grade', false);
     finSec.body.append(
-      this.createSlider('Film Grain / Noise', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.finishing.grain, (c, v) => {
+      this.createSlider('Film grain', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.finishing.grain, (c, v) => {
         c.finishing.grain = v;
       }),
       this.createSlider('Vignette', 0, 100, 1, (v) => `${Math.round(v)}%`, (c) => c.finishing.vignette, (c, v) => {
         c.finishing.vignette = v;
       }),
-      this.createSlider('Soft Blur', 0, 20, 0.5, (v) => `${v.toFixed(1)}px`, (c) => c.finishing.softBlur, (c, v) => {
+      this.createSlider('Soft blur', 0, 20, 0.5, (v) => `${v.toFixed(1)} px`, (c) => c.finishing.softBlur, (c, v) => {
         c.finishing.softBlur = v;
       }),
       this.createSlider('Brightness', -50, 50, 1, (v) => (v > 0 ? `+${Math.round(v)}` : String(Math.round(v))), (c) => c.finishing.brightness, (c, v) => {
@@ -383,8 +550,8 @@ export class ControlsPanel {
       }, 100),
     );
 
-    // 7. Output & Export
-    const outSec = this.createSection('Output, Export & Presets', true);
+    // 8. Output & Export
+    const outSec = this.createSection('Output, export and presets', true);
     outSec.body.appendChild(this.exportPanel.element);
 
     this.scrollBody.append(
@@ -393,22 +560,26 @@ export class ControlsPanel {
       geomSec.details,
       bgSec.details,
       ribbonSec.details,
+      capsuleSec.details,
       finSec.details,
       outSec.details,
     );
 
-    // Sticky Footer quick export & shortcut hints
     const footer = document.createElement('div');
     footer.className = 'panel-footer';
     this.stickyExportBtn = document.createElement('button');
     this.stickyExportBtn.type = 'button';
-    this.stickyExportBtn.className = 'primary-export-btn compact';
+    this.stickyExportBtn.className = 'primary-export-btn num';
     this.stickyExportBtn.textContent = 'Export PNG';
     this.stickyExportBtn.addEventListener('click', () => this.callbacks.onExport());
 
     const hints = document.createElement('div');
     hints.className = 'shortcut-hints';
-    hints.innerHTML = `<kbd>R</kbd> Randomise · <kbd>S</kbd> Export · <kbd>Z</kbd> Undo`;
+    hints.innerHTML = `
+      <span class="hint-item"><kbd>R</kbd> Randomise</span>
+      <span class="hint-item"><kbd>S</kbd> Export</span>
+      <span class="hint-item"><kbd>Z</kbd> Undo</span>
+    `;
     footer.append(this.stickyExportBtn, hints);
 
     this.element.append(sheetHandleBar, header, this.scrollBody, footer);
@@ -424,7 +595,7 @@ export class ControlsPanel {
 
     const summary = document.createElement('summary');
     summary.className = 'accordion-summary';
-    summary.innerHTML = `<span>${title}</span><span class="accordion-chevron" aria-hidden="true">⌄</span>`;
+    summary.innerHTML = `<span>${title}</span><span class="accordion-chevron" aria-hidden="true">${ICON_SVG.chevron}</span>`;
 
     const body = document.createElement('div');
     body.className = 'accordion-body';
@@ -551,14 +722,15 @@ export class ControlsPanel {
     this.undoBtn.disabled = !canUndo;
     this.redoBtn.disabled = !canRedo;
 
-    this.sheetStatusText.textContent = `${gen.name} • #${config.seed}`;
+    this.sheetStatusStyle.textContent = gen.name;
+    this.sheetStatusSeed.textContent = `#${config.seed}`;
 
-    // Style cards
     this.styleCardsWrap.querySelectorAll<HTMLButtonElement>('.style-card').forEach((card) => {
-      card.classList.toggle('is-active', card.dataset.styleId === config.styleId);
+      const active = card.dataset.styleId === config.styleId;
+      card.classList.toggle('is-active', active);
+      card.setAttribute('aria-pressed', String(active));
     });
 
-    // Scene preset highlight
     this.sceneCardsWrap.querySelectorAll<HTMLButtonElement>('.scene-pill').forEach((btn) => {
       const sc = SCENE_PRESETS.find((s) => s.id === btn.dataset.sceneId);
       const active = Boolean(
@@ -568,39 +740,75 @@ export class ControlsPanel {
           JSON.stringify(sc.config.palette) === JSON.stringify(config.palette),
       );
       btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
 
-    // Seed
     if (document.activeElement !== this.seedInput) {
       this.seedInput.value = config.seed;
     }
     this.seedLockBtn.classList.toggle('is-active', config.seedLocked);
+    this.seedLockBtn.setAttribute('aria-pressed', String(config.seedLocked));
     this.seedLockBtn.textContent = config.seedLocked ? 'Locked' : 'Lock';
     this.seedRandomBtn.disabled = config.seedLocked;
     this.seedRandomBtn.title = config.seedLocked
       ? 'Unlock seed to randomise'
       : 'Randomise seed (R)';
 
-    // Ribbon controls visibility based on generator capabilities
     this.ribbonSection.hidden = !gen.capabilities.supportsRibbonControls;
+    this.capsuleSection.hidden = !gen.capabilities.supportsCapsuleControls;
+
+    // Capsule segmented controls
+    this.capDirBtns.forEach((btn, dir) => {
+      const active = config.capsule.direction === dir;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    this.capFillBtns.forEach((btn, mode) => {
+      const active = config.capsule.fillMode === mode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    this.capOrderFrontBtn.classList.toggle('is-active', !config.capsule.reverseOrder);
+    this.capOrderFrontBtn.setAttribute('aria-pressed', String(!config.capsule.reverseOrder));
+    this.capOrderBackBtn.classList.toggle('is-active', config.capsule.reverseOrder);
+    this.capOrderBackBtn.setAttribute('aria-pressed', String(config.capsule.reverseOrder));
 
     // Background controls
-    this.bgSolidBtn.classList.toggle('is-active', config.background.mode === 'solid');
-    this.bgGradBtn.classList.toggle('is-active', config.background.mode === 'gradient');
+    const isSolid = config.background.mode === 'solid';
+    const isLinear = config.background.mode === 'gradient';
+    const isRadial = config.background.mode === 'radial';
+    this.bgSolidBtn.classList.toggle('is-active', isSolid);
+    this.bgSolidBtn.setAttribute('aria-pressed', String(isSolid));
+    this.bgGradBtn.classList.toggle('is-active', isLinear);
+    this.bgGradBtn.setAttribute('aria-pressed', String(isLinear));
+    this.bgRadialBtn.classList.toggle('is-active', isRadial);
+    this.bgRadialBtn.setAttribute('aria-pressed', String(isRadial));
     this.bgPrimaryPicker.setHex(config.background.primary);
-    const isGrad = config.background.mode === 'gradient';
-    this.bgSecondaryRow.hidden = !isGrad;
-    this.bgAngleRow.hidden = !isGrad;
+    const hasSecondary = config.background.mode !== 'solid';
+    this.bgSecondaryRow.hidden = !hasSecondary;
+    this.bgAngleRow.hidden = !hasSecondary;
     this.bgSecondaryPicker.setHex(config.background.secondary);
 
-    // Sliders
     for (const s of this.sliders) {
       s.handle.setValue(s.read(config));
     }
 
-    // Palette & Output
     this.paletteEditor.update(config.palette);
     this.exportPanel.updateOutput(config.output);
-    this.stickyExportBtn.textContent = `Export ${config.output.format.toUpperCase()} · ${config.output.width}×${config.output.height}`;
+    if (!this.stickyExportBtn.disabled) {
+      this.stickyExportBtn.textContent = `Export ${config.output.format.toUpperCase()} (${config.output.width}×${config.output.height})`;
+    }
+  }
+
+  setExporting(active: boolean, progress?: ExportProgress): void {
+    this.exportPanel.setExporting(active, progress);
+    this.stickyExportBtn.disabled = active;
+    if (active) {
+      this.stickyExportBtn.textContent = progress
+        ? `Exporting ${Math.round(progress.percent)}%`
+        : 'Exporting…';
+    } else if (this.latestConfig) {
+      this.stickyExportBtn.textContent = `Export ${this.latestConfig.output.format.toUpperCase()} (${this.latestConfig.output.width}×${this.latestConfig.output.height})`;
+    }
   }
 }

@@ -153,7 +153,7 @@ export function angleGradientCoords(
   };
 }
 
-/** Paints solid or angled linear gradient background covering the exact canvas. */
+/** Paints solid, linear, or radial gradient background covering the exact canvas. */
 export function paintBackground(
   ctx: CanvasLike2D,
   bg: BackgroundSettings,
@@ -166,12 +166,69 @@ export function paintBackground(
     return;
   }
 
+  if (bg.mode === 'radial') {
+    const rad = ((bg.angle - 90) * Math.PI) / 180;
+    const fx = width * (0.5 + Math.cos(rad) * 0.14);
+    const fy = height * (0.45 + Math.sin(rad) * 0.14);
+    const radius = Math.hypot(width, height) * 0.62;
+    const rGrad = ctx.createRadialGradient(fx, fy, 0, width * 0.5, height * 0.5, radius);
+    rGrad.addColorStop(0, bg.primary);
+    rGrad.addColorStop(1, bg.secondary);
+    ctx.fillStyle = rGrad;
+    ctx.fillRect(0, 0, width, height);
+    return;
+  }
+
   const { x0, y0, x1, y1 } = angleGradientCoords(width, height, bg.angle);
   const grad = ctx.createLinearGradient(x0, y0, x1, y1);
   grad.addColorStop(0, bg.primary);
   grad.addColorStop(1, bg.secondary);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
+}
+
+/** Builds smooth rounded-rectangle / stadium capsule vertices centered around (cx, cy). */
+export function buildRoundedRectPoints(
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  radius: number,
+  arcSegments = 20,
+): Point2D[] {
+  const maxR = Math.min(w, h) * 0.5;
+  const r = Math.max(0, Math.min(radius, maxR));
+  if (r <= 0.5) {
+    const hw = w * 0.5;
+    const hh = h * 0.5;
+    return [
+      { x: cx - hw, y: cy - hh },
+      { x: cx + hw, y: cy - hh },
+      { x: cx + hw, y: cy + hh },
+      { x: cx - hw, y: cy + hh },
+    ];
+  }
+
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const corners = [
+    { x: cx + hw - r, y: cy - hh + r, start: -Math.PI * 0.5, end: 0 },
+    { x: cx + hw - r, y: cy + hh - r, start: 0, end: Math.PI * 0.5 },
+    { x: cx - hw + r, y: cy + hh - r, start: Math.PI * 0.5, end: Math.PI },
+    { x: cx - hw + r, y: cy - hh + r, start: Math.PI, end: Math.PI * 1.5 },
+  ];
+
+  const pts: Point2D[] = [];
+  for (const c of corners) {
+    for (let s = 0; s <= arcSegments; s++) {
+      const a = c.start + ((c.end - c.start) * s) / arcSegments;
+      pts.push({
+        x: c.x + Math.cos(a) * r,
+        y: c.y + Math.sin(a) * r,
+      });
+    }
+  }
+  return pts;
 }
 
 /** Computes expanded drawing span for a rotated canvas of size (width, height). */

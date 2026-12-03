@@ -3,6 +3,7 @@ import type { BackgroundSettings, PalettePreset } from '../types/wallpaper.ts';
 import { generateHarmonicPalette, mixHex } from '../utils/color.ts';
 import { createPRNG } from '../utils/prng.ts';
 import { createSwatchColorPicker, type SwatchPickerHandle } from './color-swatch.ts';
+import { ICON_SVG } from './icons.ts';
 
 export interface PaletteEditorCallbacks {
   onPaletteChange(palette: string[], commit: boolean, suggestedBg?: BackgroundSettings): void;
@@ -28,12 +29,12 @@ export class PaletteEditor {
   private buildShell(): void {
     const presetsHeader = document.createElement('div');
     presetsHeader.className = 'sub-row-header';
-    presetsHeader.innerHTML = `<span class="sub-label">Palette Presets</span>`;
+    presetsHeader.innerHTML = `<span class="sub-label">Palette presets</span>`;
 
     const randomBtn = document.createElement('button');
     randomBtn.type = 'button';
-    randomBtn.className = 'chip-btn accent-subtle';
-    randomBtn.textContent = 'Random Palette';
+    randomBtn.className = 'chip-btn';
+    randomBtn.textContent = 'Random palette';
     randomBtn.addEventListener('click', () => {
       const prng = createPRNG(`${Date.now()}-${Math.random()}`);
       const gen = generateHarmonicPalette(prng);
@@ -56,12 +57,25 @@ export class PaletteEditor {
 
     const stopsHeader = document.createElement('div');
     stopsHeader.className = 'sub-row-header';
-    stopsHeader.innerHTML = `<span class="sub-label">Colour Stops <span class="muted-hint">(Top → Bottom)</span></span>`;
+    stopsHeader.innerHTML = `<span class="sub-label">Colour stops <span class="muted-hint">(start to end)</span></span>`;
+
+    const stopHeaderBtns = document.createElement('div');
+    stopHeaderBtns.className = 'sub-row-actions';
+
+    const reverseBtn = document.createElement('button');
+    reverseBtn.type = 'button';
+    reverseBtn.className = 'chip-btn';
+    reverseBtn.textContent = 'Reverse';
+    reverseBtn.title = 'Reverse colour stop order';
+    reverseBtn.addEventListener('click', () => {
+      if (this.palette.length < 2) return;
+      this.callbacks.onPaletteChange([...this.palette].reverse(), true);
+    });
 
     this.addBtn = document.createElement('button');
     this.addBtn.type = 'button';
     this.addBtn.className = 'chip-btn';
-    this.addBtn.textContent = '+ Add Stop';
+    this.addBtn.textContent = '+ Add stop';
     this.addBtn.addEventListener('click', () => {
       if (this.palette.length >= 12) return;
       const last = this.palette[this.palette.length - 1] ?? '#FF8844';
@@ -70,7 +84,9 @@ export class PaletteEditor {
       const next = [...this.palette, newStop];
       this.callbacks.onPaletteChange(next, true);
     });
-    stopsHeader.appendChild(this.addBtn);
+
+    stopHeaderBtns.append(reverseBtn, this.addBtn);
+    stopsHeader.appendChild(stopHeaderBtns);
 
     this.stopsContainer = document.createElement('div');
     this.stopsContainer.className = 'stops-list';
@@ -107,15 +123,15 @@ export class PaletteEditor {
     this.palette = [...nextPalette];
     this.addBtn.disabled = this.palette.length >= 12;
 
-    // Highlight matching preset pill if any
     const activeKey = this.palette.join(',');
     const pills = this.presetsRow.querySelectorAll<HTMLButtonElement>('.palette-preset-pill');
     pills.forEach((pill) => {
       const preset = PALETTE_PRESETS.find((p) => p.id === pill.dataset.presetId);
-      pill.classList.toggle('is-active', Boolean(preset && preset.colors.join(',') === activeKey));
+      const active = Boolean(preset && preset.colors.join(',') === activeKey);
+      pill.classList.toggle('is-active', active);
+      pill.setAttribute('aria-pressed', String(active));
     });
 
-    // If an input inside stopsContainer currently has focus and length matches, update values in-place
     const activeEl = document.activeElement;
     if (sameLength && activeEl && this.stopsContainer.contains(activeEl)) {
       this.stopHandles.forEach((h, idx) => h.setHex(this.palette[idx]));
@@ -138,7 +154,7 @@ export class PaletteEditor {
       const handle = document.createElement('span');
       handle.className = 'drag-handle';
       handle.title = 'Drag to reorder';
-      handle.textContent = '⋮⋮';
+      handle.innerHTML = ICON_SVG.grip;
 
       const picker = createSwatchColorPicker({
         initialHex: hex,
@@ -161,7 +177,8 @@ export class PaletteEditor {
       upBtn.type = 'button';
       upBtn.className = 'icon-mini-btn';
       upBtn.title = 'Move up';
-      upBtn.textContent = '↑';
+      upBtn.ariaLabel = `Move stop ${index + 1} up`;
+      upBtn.innerHTML = ICON_SVG.up;
       upBtn.disabled = index === 0;
       upBtn.addEventListener('click', () => this.moveStop(index, index - 1));
 
@@ -169,7 +186,8 @@ export class PaletteEditor {
       downBtn.type = 'button';
       downBtn.className = 'icon-mini-btn';
       downBtn.title = 'Move down';
-      downBtn.textContent = '↓';
+      downBtn.ariaLabel = `Move stop ${index + 1} down`;
+      downBtn.innerHTML = ICON_SVG.down;
       downBtn.disabled = index === this.palette.length - 1;
       downBtn.addEventListener('click', () => this.moveStop(index, index + 1));
 
@@ -177,7 +195,8 @@ export class PaletteEditor {
       removeBtn.type = 'button';
       removeBtn.className = 'icon-mini-btn danger';
       removeBtn.title = 'Remove stop';
-      removeBtn.textContent = '×';
+      removeBtn.ariaLabel = `Remove stop ${index + 1}`;
+      removeBtn.innerHTML = ICON_SVG.close;
       removeBtn.disabled = this.palette.length <= 2;
       removeBtn.addEventListener('click', () => {
         if (this.palette.length <= 2) return;
@@ -185,7 +204,6 @@ export class PaletteEditor {
         this.callbacks.onPaletteChange(next, true);
       });
 
-      // Drag and drop reordering
       row.addEventListener('dragstart', () => {
         this.dragIndex = index;
         row.classList.add('is-dragging');

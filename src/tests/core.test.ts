@@ -53,13 +53,19 @@ test('style registry loads built-in generators and supports plugin registration'
   const ids = styles.map((s) => s.id);
   assert.ok(ids.includes('folded-ribbon'));
   assert.ok(ids.includes('layered-waves'));
+  assert.ok(ids.includes('stacked-capsules'));
 
   const customPlugin: WallpaperGenerator = {
     id: 'test-plugin',
     name: 'Test Plugin',
     tagline: 'Unit test plugin',
     defaultSceneId: 'ref-folded-ribbon',
-    capabilities: { supportsRibbonControls: false, supportsBandThickness: true },
+    capabilities: {
+      supportsRibbonControls: false,
+      supportsCapsuleControls: false,
+      supportsWaveControls: true,
+      supportsBandThickness: true,
+    },
     render() {},
   };
 
@@ -101,6 +107,25 @@ test('URL hash and JSON preset round-trip preserve exact settings and reject inv
   assert.deepEqual(parsed, decoded);
 
   assert.throws(() => parseConfigJson('{"unrelated": 123}'));
+
+  const capScene = createDefaultConfig('ref-mono-capsules');
+  assert.equal(capScene.styleId, 'stacked-capsules');
+  assert.equal(capScene.capsule.direction, 'horizontal');
+  assert.equal(capScene.capsule.shadowStrength, 74);
+
+  const legacyV1 = parseConfigJson(
+    JSON.stringify({
+      version: 1,
+      styleId: 'layered-waves',
+      seed: '555',
+      palette: ['#112233', '#FF8844'],
+      layerCount: 6,
+      background: { mode: 'radial', primary: '#101020', secondary: '#050510', angle: 90 },
+    }),
+  );
+  assert.equal(legacyV1.background.mode, 'radial');
+  assert.equal(legacyV1.offsetX, 0);
+  assert.equal(legacyV1.capsule.direction, 'horizontal');
 });
 
 test('aspect-ratio lock scales dimensions proportionally and respects limits', () => {
